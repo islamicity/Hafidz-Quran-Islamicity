@@ -17,7 +17,9 @@ import {
   Bell, 
   Download,
   ShieldCheck,
-  Compass
+  Compass,
+  CalendarCheck,
+  Building2
 } from 'lucide-react';
 
 export const TopNav: React.FC = () => {
@@ -94,6 +96,18 @@ export const TopNav: React.FC = () => {
           </button>
 
           <button
+            onClick={() => setActiveTab('khatam')}
+            className={`px-3 py-1.5 text-xs xl:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              activeTab === 'khatam'
+                ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold shadow-2xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <CalendarCheck className="w-4 h-4 text-emerald-500" />
+            <span>Khatam Planner</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('palace')}
             className={`px-3 py-1.5 text-xs xl:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               activeTab === 'palace'
@@ -143,7 +157,7 @@ export const TopNav: React.FC = () => {
 
           <button
             onClick={() => setActiveTab('community')}
-            className={`px-3 py-1.5 text-xs xl:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-2.5 py-1.5 text-xs xl:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               activeTab === 'community'
                 ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50'
@@ -151,6 +165,18 @@ export const TopNav: React.FC = () => {
           >
             <Users className="w-4 h-4 text-emerald-500" />
             <span>Komunitas</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('sakosha')}
+            className={`px-2.5 py-1.5 text-xs xl:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              activeTab === 'sakosha'
+                ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>SaKoSHa</span>
           </button>
         </nav>
 
@@ -233,6 +259,12 @@ export const TopNav: React.FC = () => {
           Think Quran
         </button>
         <button
+          onClick={() => setActiveTab('khatam')}
+          className={`px-2.5 py-1 rounded-md whitespace-nowrap ${activeTab === 'khatam' ? 'font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50' : 'text-slate-600 dark:text-slate-400'}`}
+        >
+          Khatam AI
+        </button>
+        <button
           onClick={() => setActiveTab('palace')}
           className={`px-2.5 py-1 rounded-md whitespace-nowrap ${activeTab === 'palace' ? 'font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50' : 'text-slate-600 dark:text-slate-400'}`}
         >
@@ -261,6 +293,12 @@ export const TopNav: React.FC = () => {
           className={`px-2.5 py-1 rounded-md whitespace-nowrap ${activeTab === 'community' ? 'font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50' : 'text-slate-600 dark:text-slate-400'}`}
         >
           Komunitas
+        </button>
+        <button
+          onClick={() => setActiveTab('sakosha')}
+          className={`px-2.5 py-1 rounded-md whitespace-nowrap ${activeTab === 'sakosha' ? 'font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50' : 'text-slate-600 dark:text-slate-400'}`}
+        >
+          SaKoSHa
         </button>
       </div>
     </header>

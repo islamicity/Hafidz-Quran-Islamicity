@@ -6,9 +6,11 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { SURAH_LIST, getAyahsForSurah } from '../data/quranData';
-import { Ayah, MemorizationStatus, WordPronunciationGuide, DailyTargetType, DailyTargetUnit } from '../types';
+import { Ayah, MemorizationStatus, WordPronunciationGuide, DailyTargetType, DailyTargetUnit, QuranReciterId } from '../types';
 import { playWordSpeech, getWordPronunciationGuide } from '../services/geminiService';
 import { VoiceMemorizationJournal } from './VoiceMemorizationJournal';
+import { QuranAudioStudio } from './QuranAudioStudio';
+import { getAyahAudioUrl, getReciterById, QURAN_RECITERS } from '../services/quranAudioService';
 import { 
   Search, 
   Play, 
@@ -28,6 +30,7 @@ import {
   Minimize2, 
   ChevronLeft, 
   ChevronRight, 
+  ChevronDown,
   Eye, 
   EyeOff, 
   BellOff, 
@@ -42,6 +45,7 @@ import {
   Award,
   Zap,
   Calendar,
+  CalendarCheck,
   Flame,
   TrendingUp,
   Layers,
@@ -76,6 +80,14 @@ export const QuranTracker: React.FC = () => {
   const [playingAudioUrl, setPlayingAudioUrl] = useState<string | null>(null);
   const [audioPlaybackRate, setAudioPlaybackRate] = useState<number>(1);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Audio Studio & Recitation Integration States
+  const [studioActiveAyah, setStudioActiveAyah] = useState<number | null>(null);
+  const [isStudioEchoPausing, setIsStudioEchoPausing] = useState<boolean>(false);
+  const [focusReciterId, setFocusReciterId] = useState<QuranReciterId>(() => {
+    return (localStorage.getItem('quran_reciter_id') as QuranReciterId) || 'husary_muallim';
+  });
+  const [showFocusReciterDropdown, setShowFocusReciterDropdown] = useState<boolean>(false);
 
   // Daily Memorization Target Configuration Modal States
   const [showTargetModal, setShowTargetModal] = useState<boolean>(false);
@@ -490,7 +502,9 @@ export const QuranTracker: React.FC = () => {
      RENDER: MODE FOKUS (ZEN SINGLE AYAH VIEW)
   ------------------------------------------------------------- */
   if (isFocusMode) {
-    const isPlayingCurrent = playingAudioUrl === focusedAyah.audioUrl;
+    const focusedAudioUrl = getAyahAudioUrl(focusReciterId, selectedSurah, focusedAyah.numberInSurah);
+    const isPlayingCurrent = playingAudioUrl === focusedAudioUrl || playingAudioUrl === focusedAyah.audioUrl;
+    const selectedFocusReciter = getReciterById(focusReciterId);
     const currentStatus = getAyahStatus(selectedSurah, focusedAyah.numberInSurah);
 
     return (
@@ -956,32 +970,76 @@ export const QuranTracker: React.FC = () => {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-3">
               {/* Big Play/Pause Button */}
-              {focusedAyah.audioUrl && (
-                <button
-                  onClick={() => togglePlayAudio(focusedAyah.audioUrl!)}
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md transition-all cursor-pointer ${
-                    isPlayingCurrent
-                      ? 'bg-amber-600 hover:bg-amber-500 active:scale-95'
-                      : 'bg-emerald-600 hover:bg-emerald-500 active:scale-95'
-                  }`}
-                  title={isPlayingCurrent ? 'Jeda Audio' : 'Putar Audio Ayat'}
-                >
-                  {isPlayingCurrent ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
-                </button>
-              )}
+              <button
+                onClick={() => togglePlayAudio(focusedAudioUrl)}
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md transition-all cursor-pointer ${
+                  isPlayingCurrent
+                    ? 'bg-amber-600 hover:bg-amber-500 active:scale-95'
+                    : 'bg-emerald-600 hover:bg-emerald-500 active:scale-95'
+                }`}
+                title={isPlayingCurrent ? 'Jeda Audio' : 'Putar Audio Ayat'}
+              >
+                {isPlayingCurrent ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
+              </button>
 
-              <div>
+              <div className="relative">
                 <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>Murottal Syaikh Mishary Rashid Alafasy</span>
+                  <span>Qari: {selectedFocusReciter.name}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold border border-emerald-200 dark:border-emerald-800">
+                    {selectedFocusReciter.bitrate}
+                  </span>
                   {isPlayingCurrent && (
                     <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono">
-                      (Sedang Memutar · Putaran {focusCurrentLoop}/{focusRepeatLimit === 'infinite' ? '∞' : focusRepeatLimit})
+                      (Putaran {focusCurrentLoop}/{focusRepeatLimit === 'infinite' ? '∞' : focusRepeatLimit})
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500">
-                  Audio berkualitas jernih per-ayat dengan fitur pengulangan mandiri
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {selectedFocusReciter.style}
+                  </span>
+                  <button
+                    onClick={() => setShowFocusReciterDropdown(prev => !prev)}
+                    className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-0.5 cursor-pointer ml-1"
+                  >
+                    <span>Ganti Qari</span>
+                    <ChevronDown className="w-3 h-3" />
+                  </button>
                 </div>
+
+                {/* Reciter dropdown modal */}
+                {showFocusReciterDropdown && (
+                  <div className="absolute left-0 bottom-full mb-2 z-50 w-72 p-2 bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 max-h-60 overflow-y-auto space-y-1">
+                    <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1">
+                      Pilih Qari Audio HQ
+                    </div>
+                    {QURAN_RECITERS.map((r) => (
+                      <button
+                        key={r.id}
+                        onClick={() => {
+                          setFocusReciterId(r.id);
+                          localStorage.setItem('quran_reciter_id', r.id);
+                          setShowFocusReciterDropdown(false);
+                          if (isPlayingCurrent) {
+                            const newUrl = getAyahAudioUrl(r.id, selectedSurah, focusedAyah.numberInSurah);
+                            togglePlayAudio(newUrl);
+                          }
+                        }}
+                        className={`w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between ${
+                          r.id === focusReciterId
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        }`}
+                      >
+                        <div className="truncate pr-2">
+                          <div className="font-medium">{r.name.split(' (')[0]}</div>
+                          <div className="text-[10px] text-slate-400">{r.tag} · {r.bitrate}</div>
+                        </div>
+                        {r.id === focusReciterId && <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1688,6 +1746,16 @@ export const QuranTracker: React.FC = () => {
               </button>
 
               <button
+                type="button"
+                onClick={() => setActiveTab('khatam')}
+                className="px-3 py-1.5 bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800/80 rounded-lg font-semibold transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                title="Buka Khatam Planner AI untuk melihat estimasi tanggal khatam 30 Juz"
+              >
+                <CalendarCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                <span>Khatam Planner AI</span>
+              </button>
+
+              <button
                 onClick={() => {
                   setSelectedAyah(1);
                   setIsFocusMode(true);
@@ -1912,20 +1980,52 @@ export const QuranTracker: React.FC = () => {
                 <Mic className="w-3.5 h-3.5 text-sky-300" />
                 <span>Uji Tajwid dengan Suara AI</span>
               </button>
+
+              <a
+                href="#quran-audio-studio-section"
+                className="px-3 py-1.5 bg-emerald-400/20 hover:bg-emerald-400/30 text-xs font-semibold rounded-lg text-emerald-200 flex items-center gap-1.5 border border-emerald-400/30 transition-colors"
+              >
+                <Headphones className="w-3.5 h-3.5 text-emerald-300" />
+                <span>Studio Murottal (10 Qari & Tikrar)</span>
+              </a>
             </div>
+          </div>
+
+          {/* Quran Audio Studio (Listen & Repeat HQ Audio API) */}
+          <div id="quran-audio-studio-section">
+            <QuranAudioStudio
+              surah={activeSurahMeta}
+              ayahs={ayahs}
+              currentAyahNumber={selectedAyah}
+              onSelectAyah={(num) => setSelectedAyah(num)}
+              onEnterFocusMode={() => {
+                setSelectedAyah(studioActiveAyah || selectedAyah || 1);
+                setIsFocusMode(true);
+              }}
+              playingAudioUrl={playingAudioUrl}
+              setPlayingAudioUrl={setPlayingAudioUrl}
+              onActiveAyahChange={(num) => setStudioActiveAyah(num)}
+              isEchoPausing={isStudioEchoPausing}
+              setIsEchoPausing={(pausing) => setIsStudioEchoPausing(pausing)}
+            />
           </div>
 
           {/* Ayahs List */}
           <div className="space-y-4">
             {ayahs.map((ayah) => {
               const status = getAyahStatus(selectedSurah, ayah.numberInSurah);
-              const isPlaying = playingAudioUrl === ayah.audioUrl;
+              const isCardActiveInStudio = studioActiveAyah === ayah.numberInSurah;
+              const isPlaying = isCardActiveInStudio || playingAudioUrl === ayah.audioUrl;
+              const currentHQAudioUrl = getAyahAudioUrl(focusReciterId, selectedSurah, ayah.numberInSurah);
 
               return (
                 <div
                   key={ayah.numberInSurah}
-                  className={`bg-white dark:bg-slate-900 rounded-xl p-5 border transition-all shadow-xs ${
-                    status === 'mutqin'
+                  id={`ayah-card-${ayah.numberInSurah}`}
+                  className={`bg-white dark:bg-slate-900 rounded-xl p-5 border transition-all shadow-xs relative ${
+                    isCardActiveInStudio
+                      ? 'border-2 border-emerald-500 ring-4 ring-emerald-500/20 shadow-xl shadow-emerald-500/10'
+                      : status === 'mutqin'
                       ? 'border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/20 dark:bg-emerald-950/20'
                       : status === 'memorizing' || status === 'reviewing'
                       ? 'border-amber-200 dark:border-amber-800/80'
@@ -1964,6 +2064,24 @@ export const QuranTracker: React.FC = () => {
                           </span>
                         )}
                       </div>
+
+                      {/* Active Audio / Echo Repeat Badge */}
+                      {isCardActiveInStudio && (
+                        <>
+                          <span className="text-slate-300 dark:text-slate-700">·</span>
+                          {isStudioEchoPausing ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/30 animate-pulse">
+                              <Mic className="w-3 h-3 animate-bounce" />
+                              Giliran Menirukan!
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30 animate-pulse">
+                              <Headphones className="w-3 h-3" />
+                              Sedang Diputar (HQ)
+                            </span>
+                          )}
+                        </>
+                      )}
                     </div>
 
                     {/* Actions: Audio Player & Mode Fokus shortcut */}
@@ -1980,29 +2098,31 @@ export const QuranTracker: React.FC = () => {
                         <span className="hidden sm:inline">Fokus</span>
                       </button>
 
-                      {ayah.audioUrl && (
-                        <button
-                          onClick={() => togglePlayAudio(ayah.audioUrl!)}
-                          className={`p-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
-                            isPlaying
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                          }`}
-                          title="Dengarkan Qari Syaikh Mishary Alafasy"
-                        >
-                          {isPlaying ? (
-                            <>
-                              <Pause className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">Jeda</span>
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-3.5 h-3.5" />
-                              <span className="hidden sm:inline">Dengarkan</span>
-                            </>
-                          )}
-                        </button>
-                      )}
+                      <button
+                        onClick={() => {
+                          setSelectedAyah(ayah.numberInSurah);
+                          setStudioActiveAyah(ayah.numberInSurah);
+                          togglePlayAudio(currentHQAudioUrl);
+                        }}
+                        className={`p-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+                          isPlaying
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        }`}
+                        title={`Dengarkan Tilawah (${getReciterById(focusReciterId).name})`}
+                      >
+                        {isPlaying ? (
+                          <>
+                            <Pause className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Jeda</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Dengarkan</span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
 

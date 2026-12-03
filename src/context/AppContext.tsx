@@ -19,8 +19,8 @@ import {
 } from '../types';
 
 interface AppContextType {
-  activeTab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'teacher' | 'gamification' | 'community';
-  setActiveTab: (tab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'teacher' | 'gamification' | 'community') => void;
+  activeTab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'teacher' | 'gamification' | 'community';
+  setActiveTab: (tab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'teacher' | 'gamification' | 'community') => void;
   selectedSurah: number;
   setSelectedSurah: (surahNumber: number) => void;
   selectedAyah: number;
@@ -329,7 +329,7 @@ const DEFAULT_MEMORIZATION_JOURNALS: MemorizationVoiceJournal[] = [
 ];
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeTab, setActiveTab] = useState<'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'teacher' | 'gamification' | 'community'>('tracker');
+  const [activeTab, setActiveTab] = useState<'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'teacher' | 'gamification' | 'community'>('tracker');
   const [selectedSurah, setSelectedSurah] = useState<number>(67); // Default to Al-Mulk
   const [selectedAyah, setSelectedAyah] = useState<number>(1);
   const [activeReflectionAyah, setActiveReflectionAyah] = useState<{ surahNumber: number; ayahNumber: number } | null>(null);

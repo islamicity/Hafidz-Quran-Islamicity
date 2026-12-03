@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 
 export const CommunityForum: React.FC = () => {
-  const { forumPosts, addForumPost, likeForumPost, addForumReply } = useApp();
+  const { forumPosts, addForumPost, likeForumPost, addForumReply, setActiveTab } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [isCreatingPost, setIsCreatingPost] = useState<boolean>(false);
@@ -71,13 +71,23 @@ export const CommunityForum: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsCreatingPost(!isCreatingPost)}
-          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>Buat Topik Diskusi Baru</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={() => setActiveTab('sakosha')}
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>Portal SaKoSHa & SaDeSHa</span>
+          </button>
+
+          <button
+            onClick={() => setIsCreatingPost(!isCreatingPost)}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Buat Topik Diskusi Baru</span>
+          </button>
+        </div>
       </div>
 
       {/* New Post Creator Modal/Drawer */}

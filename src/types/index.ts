@@ -217,3 +217,135 @@ export interface MemorizationVoiceJournal {
   createdAt: string;
   updatedAt?: string;
 }
+
+export type QuranReciterId = 
+  | 'alafasy'
+  | 'husary'
+  | 'husary_muallim'
+  | 'sudais'
+  | 'ghamadi'
+  | 'abdulbasit'
+  | 'hudhaify'
+  | 'minshawi'
+  | 'juhany'
+  | 'dosari';
+
+export interface QuranReciter {
+  id: QuranReciterId;
+  name: string;
+  arabicName: string;
+  style: string;
+  bitrate: string;
+  description: string;
+  tag: string;
+  avatarColor: string;
+}
+
+export type AudioPlaybackMode = 'repeat_ayah' | 'repeat_range' | 'continuous_surah' | 'full_surah_stream';
+
+export interface AudioRepeatConfig {
+  reciterId: QuranReciterId;
+  mode: AudioPlaybackMode;
+  repeatLimit: number | 'infinite';
+  echoPauseDuration: number; // in seconds (0 = none, -1 = auto match ayah duration)
+  rangeStartAyah: number;
+  rangeEndAyah: number;
+  playbackRate: number;
+  autoAdvance: boolean;
+  autoScrollToAyah: boolean;
+}
+
+export type ReviewFrequencyLevel = 'daily' | 'frequent' | 'weekly' | 'occasional';
+
+export interface KhatamMilestone {
+  id: string;
+  title: string;
+  targetJuz: number;
+  targetAyahs: number;
+  targetPages: number;
+  estimatedDate: string;
+  daysFromNow: number;
+  status: 'completed' | 'in_progress' | 'upcoming';
+  rewardTitle: string;
+}
+
+export interface KhatamScheduleSlot {
+  timeSlot: string; // e.g. "Ba'da Subuh (05:00 - 05:30)"
+  focusType: 'ziyadah' | 'murajaah_sabak' | 'murajaah_manzil' | 'tasmik';
+  title: string;
+  description: string;
+  durationMinutes: number;
+}
+
+export interface KhatamPlanEstimate {
+  calculatedAt: string;
+  currentMutqinAyahs: number;
+  currentMemorizingAyahs: number;
+  totalQuranAyahs: number;
+  currentProgressPct: number;
+  currentJuzEquivalent: number;
+  
+  // User simulated pace
+  dailyNewAyahs: number;
+  reviewFrequency: ReviewFrequencyLevel;
+  dailyMinutes: number;
+
+  // Completion Estimates
+  realisticDate: string;
+  optimisticDate: string;
+  conservativeDate: string;
+  daysRemaining: number;
+  monthsRemaining: number;
+  yearsRemaining: number;
+  hijriEstimatedYear: string;
+
+  // Scientific & Islamic Tahfidz Metrics
+  retentionHealthScore: number; // 0 - 100%
+  ziyadahTimePct: number; // e.g. 30%
+  murajaahTimePct: number; // e.g. 70%
+  compoundingReviewLoadPerMonth: string; // analysis of how review burden grows
+  
+  // Milestones & Roadmap
+  milestones: KhatamMilestone[];
+
+  // AI Strategic Advisor
+  aiAdvice: {
+    overviewTitle: string;
+    methodName: string; // e.g. "Metode Sabak, Para-Sabak & Manzil (Klasik Pesantren)"
+    strategySummary: string;
+    forgettingCurveWarning: string;
+    recommendedSchedule: KhatamScheduleSlot[];
+    motivationalHadith: string;
+    personalEncouragement: string;
+  };
+}
+
+export type SakoshaDeliverableTab = 'blueprint' | 'overview' | 'proposal' | 'institutional' | 'infographic';
+
+export type BlueprintFlowLayer = 'all' | 'quality' | 'collaboration' | 'resources';
+
+export type BlueprintNodeId =
+  | 'kota-hub'
+  | 'mitra-ekonomi'
+  | 'kecamatan-a'
+  | 'koridor-lintas'
+  | 'kecamatan-b'
+  | 'kelurahan-1'
+  | 'kelurahan-2'
+  | 'kelurahan-3';
+
+export type QualityTierId = 'hafidz' | 'halaqah' | 'simpul';
+
+export interface SakoshaSimpul {
+  id: string;
+  kecamatan: string;
+  kelurahanDesa: string;
+  rumahTahfidzMasjid: string;
+  activeHafidz: number;
+  santriBinaan: number;
+  mitraFilantropi: string;
+  status: 'aktif' | 'perintisan' | 'pemetaan';
+}
+
+
+

@@ -96,6 +96,14 @@ export const HeroSection: React.FC = () => {
             <BookOpen className="w-4 h-4 text-emerald-400" />
             <span>Buka 30 Juz</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('sakosha')}
+            className="px-4 py-2.5 bg-white/10 hover:bg-white/15 text-emerald-200 text-xs sm:text-sm font-medium rounded-xl border border-emerald-400/30 transition-colors flex items-center gap-2 cursor-pointer"
+          >
+            <Compass className="w-4 h-4 text-emerald-300" />
+            <span>Gerakan SaKoSHa</span>
+          </button>
         </div>
 
         {/* KPI Strip */}

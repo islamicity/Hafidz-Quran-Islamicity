@@ -13,6 +13,8 @@ import { TeacherDashboard } from './components/TeacherDashboard';
 import { GamificationCenter } from './components/GamificationCenter';
 import { CommunityForum } from './components/CommunityForum';
 import { ThinkQuran } from './components/ThinkQuran';
+import { KhatamPlanner } from './components/KhatamPlanner';
+import { SakoshaHub } from './components/SakoshaHub';
 import { ExportReportsModal } from './components/ExportReportsModal';
 import { SyncBackupModal } from './components/SyncBackupModal';
 import { ReminderModal } from './components/ReminderModal';
@@ -52,6 +54,8 @@ const MainLayout: React.FC = () => {
         )}
 
         {activeTab === 'thinkquran' && <ThinkQuran />}
+        {activeTab === 'khatam' && <KhatamPlanner />}
+        {activeTab === 'sakosha' && <SakoshaHub />}
         {activeTab === 'palace' && <MemoryPalaceViewer />}
         {activeTab === 'tajweed' && <TajweedAnalyzer />}
         {activeTab === 'teacher' && <TeacherDashboard />}
