@@ -34,15 +34,29 @@
 
 /* Print optimizations for PDF export */
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm 16mm;
+  }
   body {
     background: white !important;
-    color: black !important;
+    color: #0f172a !important;
   }
   .no-print {
     display: none !important;
   }
   .print-only {
     display: block !important;
+  }
+  .print-proposal-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: white !important;
+    color: #0f172a !important;
   }
   .page-break {
     page-break-before: always;

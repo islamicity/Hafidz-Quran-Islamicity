@@ -15,6 +15,7 @@ import { CommunityForum } from './components/CommunityForum';
 import { ThinkQuran } from './components/ThinkQuran';
 import { KhatamPlanner } from './components/KhatamPlanner';
 import { SakoshaHub } from './components/SakoshaHub';
+import { WaqafAlQuranHub } from './components/WaqafAlQuranHub';
 import { ExportReportsModal } from './components/ExportReportsModal';
 import { SyncBackupModal } from './components/SyncBackupModal';
 import { ReminderModal } from './components/ReminderModal';
@@ -56,6 +57,7 @@ const MainLayout: React.FC = () => {
         {activeTab === 'thinkquran' && <ThinkQuran />}
         {activeTab === 'khatam' && <KhatamPlanner />}
         {activeTab === 'sakosha' && <SakoshaHub />}
+        {activeTab === 'pwa' && <WaqafAlQuranHub />}
         {activeTab === 'palace' && <MemoryPalaceViewer />}
         {activeTab === 'tajweed' && <TajweedAnalyzer />}
         {activeTab === 'teacher' && <TeacherDashboard />}

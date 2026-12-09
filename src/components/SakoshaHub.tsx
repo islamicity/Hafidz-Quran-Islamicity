@@ -17,12 +17,16 @@ import {
   CheckSquare,
   Square,
   ArrowRight,
-  Compass
+  Compass,
+  HeartHandshake,
+  Map as MapIcon
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { SakoshaDeliverableTab, SakoshaSimpul } from '../types';
 import { SakoshaBlueprint } from './SakoshaBlueprint';
 import { SakoshaBlueprintVisualizer } from './SakoshaBlueprintVisualizer';
+import { SakoshaRegionalMap } from './SakoshaRegionalMap';
+import { SakoshaProposalExporter } from './SakoshaProposalExporter';
 
 const STORAGE_SIMPUL_KEY = 'sakosha_simpul_map_v1';
 const STORAGE_STEPS_KEY = 'sakosha_steps_done_v1';
@@ -57,6 +61,36 @@ const INITIAL_SIMPULS: SakoshaSimpul[] = [
     santriBinaan: 22,
     mitraFilantropi: 'Swadaya Jamaah & Zakat Profesi',
     status: 'perintisan'
+  },
+  {
+    id: 'smp-4',
+    kecamatan: 'Kecamatan Sukajadi',
+    kelurahanDesa: 'Kelurahan Pasteur (SaDeSHa)',
+    rumahTahfidzMasjid: 'Masjid Al-Fajr & Halaqah Pemuda',
+    activeHafidz: 2,
+    santriBinaan: 30,
+    mitraFilantropi: 'Perkumpulan Waqaf AlQuran (PWA)',
+    status: 'aktif'
+  },
+  {
+    id: 'smp-5',
+    kecamatan: 'Kecamatan Coblong',
+    kelurahanDesa: 'Kelurahan Lebak Gede (SaDeSHa)',
+    rumahTahfidzMasjid: 'Rumah Tahfidz Salman Muda',
+    activeHafidz: 2,
+    santriBinaan: 28,
+    mitraFilantropi: 'Wakaf Kampus & Donatur Tetap',
+    status: 'aktif'
+  },
+  {
+    id: 'smp-6',
+    kecamatan: 'Kecamatan Arcamanik',
+    kelurahanDesa: 'Kelurahan Cisaranten Kulon (SaDeSHa)',
+    rumahTahfidzMasjid: 'Masjid Baitul Hikmah (Titik Baru)',
+    activeHafidz: 0,
+    santriBinaan: 15,
+    mitraFilantropi: 'Sedang Pemetaan Mitra PWA',
+    status: 'pemetaan'
   }
 ];
 
@@ -309,6 +343,19 @@ export const SakoshaHub: React.FC = () => {
     setSimpuls(prev => prev.filter(s => s.id !== id));
   };
 
+  const handleAddSimpulFromMap = (newItem: Omit<SakoshaSimpul, 'id'>) => {
+    const item: SakoshaSimpul = {
+      ...newItem,
+      id: `smp-${Date.now()}`
+    };
+    setSimpuls(prev => [item, ...prev]);
+    addXP(25, 'Memetakan Rumah Tahfidz Baru di Peta SaKoSHa');
+  };
+
+  const handleUpdateSimpul = (id: string, patch: Partial<SakoshaSimpul>) => {
+    setSimpuls(prev => prev.map(s => (s.id === id ? { ...s, ...patch } : s)));
+  };
+
   const summaryStats = useMemo(() => {
     const totalSimpul = simpuls.length;
     const totalHafidz = simpuls.reduce((acc, s) => acc + s.activeHafidz, 0);
@@ -316,40 +363,6 @@ export const SakoshaHub: React.FC = () => {
     const activeNodes = simpuls.filter(s => s.status === 'aktif').length;
     return { totalSimpul, totalHafidz, totalSantri, activeNodes };
   }, [simpuls]);
-
-  const totalTargetHafidz = villageCount * targetHafidzPerNode;
-
-  const proposalText = useMemo(() => {
-    return `BISMILLAHIRRAHMANIRRAHIM
-KERANGKA PROPOSAL PROGRAM GERAKAN SATU KOTA SATU HAFIDZ (SaKoSHa)
-Integrasi Ekosistem SaDeSHa (Satu Desa Satu Hafidz) Menuju Baldatun Thayyibatun wa Rabbun Ghafur
-
-Pengusul / Inisiator: ${leadOrganization}
-Wilayah Target: ${cityName} (${districtCount} Kecamatan · ${villageCount} Kelurahan/Desa)
-Komunitas Koordinasi: https://t.me/SantriCity313/8128/13425
-
-1. LATAR BELAKANG & KONSEP DASAR
-Satu Kota Satu Hafidz (SaKoSHa) adalah perluasan skala dan strategi kelembagaan dari gerakan Satu Desa Satu Hafidz (SaDeSHa). SaKoSHa tidak menggantikan SaDeSHa, melainkan menyatukan simpul-simpul desa/kelurahan di bawah satu arah pembinaan kota agar penjagaan hafalan Al-Qur'an, pembinaan akhlak, dan keteladanan keilmuan tumbuh terstruktur, terukur, dan berkelanjutan.
-
-2. TARGET KEBUTUHAN WILAYAH (${cityName})
-- Cakupan Kecamatan: ${districtCount} Kecamatan
-- Cakupan Simpul Kelurahan/Desa (SaDeSHa): ${villageCount} Titik
-- Target Minimal Hafidz Pembina: ${totalTargetHafidz} Hafidz (${targetHafidzPerNode} Hafidz per simpul kelurahan/desa)
-- Skema Dukungan Harta & Jiwaraga: ${fundingScheme}
-
-3. LIMA PILAR UTAMA GERAKAN SaKoSHa
-01. Pilar Pembinaan & Mutu Hafalan: Penjagaan itqan, pemahaman makna, dan adab para hafidz.
-02. Pilar Ekosistem & Kelembagaan: Sinergi rumah tahfidz, masjid, sekolah, komunitas, dan pemangku daerah.
-03. Pilar Pemberdayaan Sosial-Ekonomi: Keterampilan hidup, literasi digital/manajerial, dan kafalah berkelanjutan.
-04. Pilar Literasi & Syiar Perkotaan: Dakwah Al-Qur'an urban bagi pemuda, keluarga pekerja, dan ruang publik.
-05. Pilar Tata Kelola & Dampak: Pemetaan wilayah, indikator pembinaan, dan pelaporan berkala.
-
-4. EMPAT LANGKAH IMPLEMENTASI AWAL
-1) Pemetaan kebutuhan & potensi masjid/rumah tahfidz di ${districtCount} kecamatan.
-2) Penetapan standar, kurikulum itqan, dan peran sosial hafidz bersama.
-3) Kemitraan lintas simpul (DKM masjid, komunitas, lembaga zakat/wakaf, institusi pendidikan).
-4) Halaqah pendampingan & evaluasi dampak berkala di tiap titik kota.`;
-  }, [leadOrganization, cityName, districtCount, villageCount, totalTargetHafidz, targetHafidzPerNode, fundingScheme]);
 
   const infographicShareText = useMemo(() => {
     return `*INFOGRAFIS GERAKAN SaKoSHa & SaDeSHa*
@@ -387,7 +400,7 @@ Bergabung & berdiskusi di Telegram: https://t.me/SantriCity313/8128/13425`;
   return (
     <div className="space-y-8 pb-12">
       {/* Institutional Editorial Hero */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xs">
+      <section className="no-print bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
           <div className="space-y-3 max-w-3xl">
             <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex flex-wrap items-center gap-2">
@@ -423,7 +436,15 @@ Bergabung & berdiskusi di Telegram: https://t.me/SantriCity313/8128/13425`;
               className="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Susun Proposal Mitra</span>
+              <span>Ekspor Proposal PDF</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('pwa')}
+              className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <HeartHandshake className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <span>Waqaf AlQuran (PWA)</span>
             </button>
           </div>
         </div>
@@ -473,10 +494,11 @@ Bergabung & berdiskusi di Telegram: https://t.me/SantriCity313/8128/13425`;
       </section>
 
       {/* Segmented Control: Choose Deliverable / View */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl">
           {[
             { id: 'blueprint', label: 'Visualisasi Blueprint', icon: Compass },
+            { id: 'map', label: 'Peta Wilayah', icon: MapIcon },
             { id: 'overview', label: 'Konsep & 5 Pilar', icon: BookOpen },
             { id: 'proposal', label: 'Kerangka Proposal', icon: FileText },
             { id: 'institutional', label: 'Kelembagaan & Pemetaan', icon: Network },
@@ -524,6 +546,19 @@ Bergabung & berdiskusi di Telegram: https://t.me/SantriCity313/8128/13425`;
             onNavigateTab={setActiveDeliverable}
           />
         </div>
+      )}
+
+      {/* TAB 0B: PETA INTERAKTIF WILAYAH KOTA & KECAMATAN */}
+      {activeDeliverable === 'map' && (
+        <SakoshaRegionalMap
+          simpuls={simpuls}
+          cityName={cityName}
+          districtCount={districtCount}
+          villageCount={villageCount}
+          onAddSimpul={handleAddSimpulFromMap}
+          onUpdateSimpul={handleUpdateSimpul}
+          onNavigateTab={setActiveDeliverable}
+        />
       )}
 
       {/* TAB 1: KONSEP, PERBANDINGAN, 5 PILAR, HIKMAH */}
@@ -743,168 +778,29 @@ Bergabung & berdiskusi di Telegram: https://t.me/SantriCity313/8128/13425`;
         </div>
       )}
 
-      {/* TAB 2: KERANGKA PROPOSAL PROGRAM */}
+      {/* TAB 2: KERANGKA PROPOSAL PROGRAM & EKSPOR PDF / DOKUMEN */}
       {activeDeliverable === 'proposal' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Customizer Inputs (5 Cols) */}
-          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-4">
-            <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                Kustomisasi Dokumen Mitra
-              </div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-                Parameter Kerangka Proposal SaKoSHa
-              </h2>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Nama Kota / Kabupaten Sasaran
-                </label>
-                <input
-                  type="text"
-                  value={cityName}
-                  onChange={(e) => setCityName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Lembaga / Koalisi Pengusul
-                </label>
-                <input
-                  type="text"
-                  value={leadOrganization}
-                  onChange={(e) => setLeadOrganization(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Kecamatan
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={districtCount}
-                    onChange={(e) => setDistrictCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Desa/Kel.
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={villageCount}
-                    onChange={(e) => setVillageCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Hafidz/Titik
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={targetHafidzPerNode}
-                    onChange={(e) => setTargetHafidzPerNode(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Skema Jihad Harta & Dukungan Mitra
-                </label>
-                <input
-                  type="text"
-                  value={fundingScheme}
-                  onChange={(e) => setFundingScheme(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
-              <button
-                onClick={() => handleCopy('proposal', proposalText)}
-                className="flex-1 py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                {copiedId === 'proposal' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedId === 'proposal' ? 'Naskah Disalin' : 'Salin Naskah Proposal'}</span>
-              </button>
-
-              <button
-                onClick={() => window.print()}
-                className="py-2.5 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Cetak PDF</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Right: Live Formatted Proposal Preview (7 Cols) */}
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-1">
-              <div className="text-xs font-mono text-emerald-700 dark:text-emerald-400">
-                DOKUMEN KERANGKA PROPOSAL PROGRAM · SaKoSHa
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-                Gerakan Satu Kota Satu Hafidz ({cityName})
-              </h3>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Pengusul: {leadOrganization} · Target: <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200">{totalTargetHafidz} Hafidz</span> pada {villageCount} Simpul SaDeSHa
-              </div>
-            </div>
-
-            <div className="space-y-4 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-              <div>
-                <h4 className="font-bold text-slate-900 dark:text-white mb-1">
-                  I. Ringkasan Eksekutif & Sinergi SaDeSHa
-                </h4>
-                <p>
-                  Program SaKoSHa di <strong>{cityName}</strong> mengorkestrasi seluruh simpul desa/kelurahan (SaDeSHa) di {districtCount} kecamatan agar pembinaan hafidz memiliki standar itqan yang seragam, pusat rujukan tahfidz tingkat kecamatan, serta skema pemberdayaan yang berkelanjutan.
-                </p>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-slate-900 dark:text-white mb-1">
-                  II. Struktur Dukungan Harta & Jiwaraga
-                </h4>
-                <p>
-                  Dukungan dijalankan melalui pola <strong>{fundingScheme}</strong> dengan prinsip jihad harta (wakaf produktif, kafalah guru tahfidz, fasilitas mushaf & digital) dan jihad jiwaraga (kaderisasi {totalTargetHafidz} hafidz aktif sebagai pembina akhlak warga di {villageCount} titik).
-                </p>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-slate-900 dark:text-white mb-2">
-                  III. Matriks Deliverables 5 Pilar
-                </h4>
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
-                  {FIVE_PILLARS.map((p) => (
-                    <div key={p.number} className="p-3 flex items-start gap-3 text-xs">
-                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">{p.number}</span>
-                      <div>
-                        <span className="font-bold text-slate-900 dark:text-white">{p.title}: </span>
-                        <span className="text-slate-600 dark:text-slate-300">{p.description}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <SakoshaProposalExporter
+          cityName={cityName}
+          onCityNameChange={setCityName}
+          leadOrganization={leadOrganization}
+          onLeadOrganizationChange={setLeadOrganization}
+          districtCount={districtCount}
+          onDistrictCountChange={setDistrictCount}
+          villageCount={villageCount}
+          onVillageCountChange={setVillageCount}
+          targetHafidzPerNode={targetHafidzPerNode}
+          onTargetHafidzPerNodeChange={setTargetHafidzPerNode}
+          fundingScheme={fundingScheme}
+          onFundingSchemeChange={setFundingScheme}
+          simpuls={simpuls}
+          completedStepsCount={completedStepIds.length}
+          pillars={FIVE_PILLARS}
+          comparisonRows={COMPARISON_ROWS}
+          implementationSteps={INITIAL_IMPLEMENTATION_STEPS}
+          hikmahList={HIKMAH_FADHILAH}
+          onExportSuccess={(msg) => addXP(15, msg)}
+        />
       )}
 
       {/* TAB 3: DESAIN KELEMBAGAAN & PEMETAAN TERUKUR */}

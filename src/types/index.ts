@@ -182,6 +182,36 @@ export interface UserPersonalReflection {
 
 export type DailyTargetType = 'ayah_count' | 'page' | 'surah';
 export type DailyTargetUnit = 'ayat' | 'page';
+export type DailySubTargetType = 'ziyadah' | 'murajaah_sabak' | 'murajaah_manzil' | 'tasmik_audit';
+export type DailySubTargetUnit = 'ayat' | 'halaman' | 'menit';
+
+export interface DailySubTargetItem {
+  id: string;
+  type: DailySubTargetType;
+  title: string;
+  description: string;
+  targetCount: number;
+  unit: DailySubTargetUnit;
+  completedCount: number;
+  isCompleted: boolean;
+  timeSlot: string;
+  durationMinutes: number;
+  linkedSurahNumber?: number;
+  linkedSurahName?: string;
+}
+
+export interface KhatamPlannerSyncConfig {
+  enabled: boolean;
+  reviewFrequency: ReviewFrequencyLevel;
+  dailyMinutes: number;
+  estimatedKhatamDate?: string;
+  estimatedDaysRemaining?: number;
+  estimatedMonthsRemaining?: number;
+  retentionHealthScore?: number;
+  ziyadahTimePct?: number;
+  murajaahTimePct?: number;
+  lastSyncedAt?: string;
+}
 
 export interface DailyMemorizationTarget {
   targetType: DailyTargetType;
@@ -196,6 +226,8 @@ export interface DailyMemorizationTarget {
   completedAyahKeys: string[]; // format "surah_ayah", e.g. ["67_1", "67_2"]
   completedGoalDates?: string[]; // Array of YYYY-MM-DD when daily target was 100% completed
   goalStreak?: number; // Current calculated consecutive days completing the daily goal
+  subTargets?: DailySubTargetItem[];
+  khatamSync?: KhatamPlannerSyncConfig;
 }
 
 export type AppLanguage = 'id' | 'en' | 'ar';
@@ -320,7 +352,7 @@ export interface KhatamPlanEstimate {
   };
 }
 
-export type SakoshaDeliverableTab = 'blueprint' | 'overview' | 'proposal' | 'institutional' | 'infographic';
+export type SakoshaDeliverableTab = 'blueprint' | 'map' | 'overview' | 'proposal' | 'institutional' | 'infographic';
 
 export type BlueprintFlowLayer = 'all' | 'quality' | 'collaboration' | 'resources';
 
@@ -345,7 +377,43 @@ export interface SakoshaSimpul {
   santriBinaan: number;
   mitraFilantropi: string;
   status: 'aktif' | 'perintisan' | 'pemetaan';
+  coordinates?: { x: number; y: number };
 }
 
+export type PwaSubTab = 'overview' | 'pledges' | 'distribution' | 'governance';
 
+export type WaqafCategory =
+  | 'mushaf_tikrar'
+  | 'mushaf_terjemah'
+  | 'wakaf_produktif'
+  | 'sarana_halaqah';
+
+export type WaqafPledgeStatus = 'tercatat' | 'terverifikasi' | 'tersalurkan';
+
+export interface WaqafPledge {
+  id: string;
+  donorName: string;
+  behalfOf?: string;
+  category: WaqafCategory;
+  mushafCount: number;
+  amountIdr: number;
+  targetNode: string;
+  doaNote?: string;
+  status: WaqafPledgeStatus;
+  createdAt: string;
+}
+
+export type WaqafDistributionStatus = 'menunggu' | 'pengiriman' | 'diterima';
+
+export interface WaqafDistributionNode {
+  id: string;
+  masjidOrTahfidz: string;
+  kecamatanKota: string;
+  mushafType: string;
+  requestedCount: number;
+  deliveredCount: number;
+  picName: string;
+  status: WaqafDistributionStatus;
+  updatedAt: string;
+}
 

@@ -15,12 +15,17 @@ import {
   UserPersonalReflection,
   DailyMemorizationTarget,
   DailyTargetType,
-  MemorizationVoiceJournal
+  MemorizationVoiceJournal,
+  ReviewFrequencyLevel
 } from '../types';
+import {
+  buildKhatamSyncSnapshot,
+  buildSyncedSubTargets
+} from '../utils/khatamSync';
 
 interface AppContextType {
-  activeTab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'teacher' | 'gamification' | 'community';
-  setActiveTab: (tab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'teacher' | 'gamification' | 'community') => void;
+  activeTab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'pwa' | 'teacher' | 'gamification' | 'community';
+  setActiveTab: (tab: 'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'pwa' | 'teacher' | 'gamification' | 'community') => void;
   selectedSurah: number;
   setSelectedSurah: (surahNumber: number) => void;
   selectedAyah: number;
@@ -31,6 +36,14 @@ interface AppContextType {
   dailyTarget: DailyMemorizationTarget;
   updateDailyTarget: (newTarget: Partial<DailyMemorizationTarget>) => void;
   resetDailyTargetProgress: () => void;
+  toggleSubTargetComplete: (subTargetId: string) => void;
+  incrementSubTargetProgress: (subTargetId: string, delta: number) => void;
+  syncKhatamPlannerToTarget: (params: {
+    dailyNewAyahs?: number;
+    reviewFrequency?: ReviewFrequencyLevel;
+    dailyMinutes?: number;
+    enabled?: boolean;
+  }) => void;
   gamification: GamificationState;
   addXP: (amount: number, reason?: string) => void;
   theme: AppTheme;
@@ -119,7 +132,16 @@ const DEFAULT_DAILY_TARGET: DailyMemorizationTarget = {
   lastTargetDate: new Date().toISOString().split('T')[0],
   completedAyahKeys: ['67_1', '67_2'],
   completedGoalDates: getRecentConsecutiveDates(8),
-  goalStreak: 8
+  goalStreak: 8,
+  khatamSync: buildKhatamSyncSnapshot({}, 5, 'daily', 30, true),
+  subTargets: buildSyncedSubTargets({
+    dailyNewAyahs: 5,
+    reviewFrequency: 'daily',
+    dailyMinutes: 30,
+    completedAyahCount: 2,
+    targetSurahNumber: 67,
+    targetSurahName: 'Al-Mulk'
+  })
 };
 
 const DEFAULT_GAMIFICATION: GamificationState = {
@@ -329,7 +351,7 @@ const DEFAULT_MEMORIZATION_JOURNALS: MemorizationVoiceJournal[] = [
 ];
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeTab, setActiveTab] = useState<'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'teacher' | 'gamification' | 'community'>('tracker');
+  const [activeTab, setActiveTab] = useState<'thinkquran' | 'tracker' | 'palace' | 'tajweed' | 'khatam' | 'sakosha' | 'pwa' | 'teacher' | 'gamification' | 'community'>('tracker');
   const [selectedSurah, setSelectedSurah] = useState<number>(67); // Default to Al-Mulk
   const [selectedAyah, setSelectedAyah] = useState<number>(1);
   const [activeReflectionAyah, setActiveReflectionAyah] = useState<{ surahNumber: number; ayahNumber: number } | null>(null);
@@ -408,26 +430,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.DAILY_TARGET);
       if (saved) {
-        const parsed = JSON.parse(saved);
+        const parsed: DailyMemorizationTarget = JSON.parse(saved);
         const today = new Date().toISOString().split('T')[0];
         if (!parsed.completedGoalDates || parsed.completedGoalDates.length === 0) {
           parsed.completedGoalDates = getRecentConsecutiveDates(8);
           parsed.goalStreak = 8;
         }
-        // If stored data was from previous day, refresh today's completed keys
-        if (parsed.lastTargetDate !== today) {
-          return {
-            ...parsed,
-            lastTargetDate: today,
-            completedAyahKeys: []
-          };
-        }
-        return parsed;
+        const isNewDay = parsed.lastTargetDate !== today;
+        const activeKeys = isNewDay ? [] : (parsed.completedAyahKeys || []);
+        const syncFreq: ReviewFrequencyLevel = parsed.khatamSync?.reviewFrequency || 'daily';
+        const syncMins: number = parsed.khatamSync?.dailyMinutes || 30;
+        const syncEnabled: boolean = parsed.khatamSync?.enabled ?? true;
+        const ayahCount = Math.max(1, parsed.targetAyahCount || 5);
+
+        const syncedSnapshot = parsed.khatamSync
+          ? {
+              ...buildKhatamSyncSnapshot(userProgress, ayahCount, syncFreq, syncMins, syncEnabled),
+              ...parsed.khatamSync,
+              enabled: syncEnabled
+            }
+          : buildKhatamSyncSnapshot(userProgress, ayahCount, syncFreq, syncMins, true);
+
+        const hydratedSubTargets = buildSyncedSubTargets({
+          dailyNewAyahs: ayahCount,
+          reviewFrequency: syncFreq,
+          dailyMinutes: syncMins,
+          completedAyahCount: activeKeys.length,
+          existingSubTargets: parsed.subTargets,
+          targetSurahNumber: parsed.targetSurahNumber,
+          targetSurahName: parsed.targetSurahName,
+          resetCompletion: isNewDay
+        });
+
+        return {
+          ...parsed,
+          lastTargetDate: today,
+          completedAyahKeys: activeKeys,
+          khatamSync: syncedSnapshot,
+          subTargets: hydratedSubTargets
+        };
       }
     } catch (e) {
       console.warn(e);
     }
-    return DEFAULT_DAILY_TARGET;
+    return {
+      ...DEFAULT_DAILY_TARGET,
+      khatamSync: buildKhatamSyncSnapshot(userProgress, 5, 'daily', 30, true)
+    };
   });
 
   // Students roster
@@ -640,15 +689,184 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addXP(50, 'Check-in Konsistensi Menghafal');
   };
 
-  // Update Daily Target configuration
+  // Update Daily Target configuration (automatically rebuilds synced sub-targets & Khatam projection)
   const updateDailyTarget = (newTarget: Partial<DailyMemorizationTarget>) => {
     setDailyTarget(prev => {
       const updated = { ...prev, ...newTarget };
       if (newTarget.targetAyahCount !== undefined) {
         setGamification(g => ({ ...g, dailyGoalAyahs: newTarget.targetAyahCount! }));
       }
+
+      const syncEnabled = updated.khatamSync?.enabled ?? true;
+      const syncFreq = updated.khatamSync?.reviewFrequency || 'daily';
+      const syncMins = updated.khatamSync?.dailyMinutes || 30;
+      const effectiveAyahs = Math.max(1, updated.targetAyahCount || 5);
+
+      if (syncEnabled || newTarget.khatamSync || newTarget.targetAyahCount !== undefined || newTarget.targetSurahNumber !== undefined) {
+        const nextKhatamSync = buildKhatamSyncSnapshot(
+          userProgress,
+          effectiveAyahs,
+          syncFreq,
+          syncMins,
+          syncEnabled
+        );
+        const nextSubTargets = newTarget.subTargets ?? buildSyncedSubTargets({
+          dailyNewAyahs: effectiveAyahs,
+          reviewFrequency: syncFreq,
+          dailyMinutes: syncMins,
+          completedAyahCount: (updated.completedAyahKeys || []).length,
+          existingSubTargets: updated.subTargets,
+          targetSurahNumber: updated.targetSurahNumber,
+          targetSurahName: updated.targetSurahName
+        });
+
+        return {
+          ...updated,
+          khatamSync: nextKhatamSync,
+          subTargets: nextSubTargets
+        };
+      }
+
       return updated;
     });
+  };
+
+  // Sync changes directly from Khatam Planner calculator to Daily Target & Sub-Targets
+  const syncKhatamPlannerToTarget = (params: {
+    dailyNewAyahs?: number;
+    reviewFrequency?: ReviewFrequencyLevel;
+    dailyMinutes?: number;
+    enabled?: boolean;
+  }) => {
+    const nextEnabled = params.enabled ?? dailyTarget.khatamSync?.enabled ?? true;
+    const nextAyahs = Math.max(1, params.dailyNewAyahs ?? dailyTarget.targetAyahCount ?? 5);
+
+    if (nextEnabled && nextAyahs !== dailyTarget.targetAyahCount) {
+      setGamification(g => ({ ...g, dailyGoalAyahs: nextAyahs }));
+    }
+
+    setDailyTarget(prev => {
+      const resolvedEnabled = params.enabled ?? prev.khatamSync?.enabled ?? true;
+      const resolvedAyahs = Math.max(1, params.dailyNewAyahs ?? prev.targetAyahCount ?? 5);
+      const resolvedFreq = params.reviewFrequency ?? prev.khatamSync?.reviewFrequency ?? 'daily';
+      const resolvedMinutes = Math.max(15, params.dailyMinutes ?? prev.khatamSync?.dailyMinutes ?? 30);
+
+      if (!resolvedEnabled) {
+        return {
+          ...prev,
+          khatamSync: {
+            ...(prev.khatamSync || buildKhatamSyncSnapshot(userProgress, resolvedAyahs, resolvedFreq, resolvedMinutes, false)),
+            enabled: false,
+            reviewFrequency: resolvedFreq,
+            dailyMinutes: resolvedMinutes
+          }
+        };
+      }
+
+      const nextPageCount = +(resolvedAyahs / 15).toFixed(1);
+      const nextKhatamSync = buildKhatamSyncSnapshot(
+        userProgress,
+        resolvedAyahs,
+        resolvedFreq,
+        resolvedMinutes,
+        true
+      );
+      const nextSubTargets = buildSyncedSubTargets({
+        dailyNewAyahs: resolvedAyahs,
+        reviewFrequency: resolvedFreq,
+        dailyMinutes: resolvedMinutes,
+        completedAyahCount: (prev.completedAyahKeys || []).length,
+        existingSubTargets: prev.subTargets,
+        targetSurahNumber: prev.targetSurahNumber,
+        targetSurahName: prev.targetSurahName
+      });
+
+      return {
+        ...prev,
+        targetAyahCount: resolvedAyahs,
+        targetPageCount: nextPageCount,
+        khatamSync: nextKhatamSync,
+        subTargets: nextSubTargets
+      };
+    });
+  };
+
+  // Toggle completion of an individual daily sub-target
+  const toggleSubTargetComplete = (subTargetId: string) => {
+    const existingTarget = (dailyTarget.subTargets || []).find(s => s.id === subTargetId);
+    const willComplete = existingTarget ? !existingTarget.isCompleted : false;
+
+    setDailyTarget(prev => {
+      const currentSubs = prev.subTargets || buildSyncedSubTargets({
+        dailyNewAyahs: prev.targetAyahCount || 5,
+        reviewFrequency: prev.khatamSync?.reviewFrequency || 'daily',
+        dailyMinutes: prev.khatamSync?.dailyMinutes || 30,
+        completedAyahCount: (prev.completedAyahKeys || []).length,
+        targetSurahNumber: prev.targetSurahNumber,
+        targetSurahName: prev.targetSurahName
+      });
+
+      const updatedSubs = currentSubs.map(sub => {
+        if (sub.id !== subTargetId) return sub;
+        const nextCompleted = !sub.isCompleted;
+        return {
+          ...sub,
+          isCompleted: nextCompleted,
+          completedCount: nextCompleted ? sub.targetCount : 0
+        };
+      });
+
+      return {
+        ...prev,
+        subTargets: updatedSubs
+      };
+    });
+
+    if (willComplete && existingTarget) {
+      addXP(20, `Sub-target selesai: ${existingTarget.title}`);
+    }
+  };
+
+  // Increment/decrement progress of a daily sub-target
+  const incrementSubTargetProgress = (subTargetId: string, delta: number) => {
+    const existingTarget = (dailyTarget.subTargets || []).find(s => s.id === subTargetId);
+    const nextSimulatedCount = existingTarget
+      ? Math.max(0, Math.min(existingTarget.targetCount, existingTarget.completedCount + delta))
+      : 0;
+    const willJustComplete = existingTarget
+      ? !existingTarget.isCompleted && nextSimulatedCount >= existingTarget.targetCount
+      : false;
+
+    setDailyTarget(prev => {
+      const currentSubs = prev.subTargets || buildSyncedSubTargets({
+        dailyNewAyahs: prev.targetAyahCount || 5,
+        reviewFrequency: prev.khatamSync?.reviewFrequency || 'daily',
+        dailyMinutes: prev.khatamSync?.dailyMinutes || 30,
+        completedAyahCount: (prev.completedAyahKeys || []).length,
+        targetSurahNumber: prev.targetSurahNumber,
+        targetSurahName: prev.targetSurahName
+      });
+
+      const updatedSubs = currentSubs.map(sub => {
+        if (sub.id !== subTargetId) return sub;
+        const nextCount = Math.max(0, Math.min(sub.targetCount, sub.completedCount + delta));
+        const nextDone = nextCount >= sub.targetCount;
+        return {
+          ...sub,
+          completedCount: nextCount,
+          isCompleted: nextDone
+        };
+      });
+
+      return {
+        ...prev,
+        subTargets: updatedSubs
+      };
+    });
+
+    if (willJustComplete && existingTarget) {
+      addXP(20, `Sub-target selesai: ${existingTarget.title}`);
+    }
   };
 
   // Reset today's target progress
@@ -657,13 +875,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDailyTarget(prev => ({
       ...prev,
       completedAyahKeys: [],
-      completedGoalDates: (prev.completedGoalDates || []).filter(d => d !== today)
+      completedGoalDates: (prev.completedGoalDates || []).filter(d => d !== today),
+      subTargets: buildSyncedSubTargets({
+        dailyNewAyahs: prev.targetAyahCount || 5,
+        reviewFrequency: prev.khatamSync?.reviewFrequency || 'daily',
+        dailyMinutes: prev.khatamSync?.dailyMinutes || 30,
+        completedAyahCount: 0,
+        targetSurahNumber: prev.targetSurahNumber,
+        targetSurahName: prev.targetSurahName,
+        resetCompletion: true
+      })
     }));
     setGamification(g => ({
       ...g,
       todayCompletedAyahs: 0
     }));
-    setNotificationBanner('Progres target hari ini telah direset.');
+    setNotificationBanner('Progres target dan sub-target hari ini telah direset.');
   };
 
   // Simulate or manually adjust consecutive goal completion streak
@@ -767,14 +994,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           }
 
+          const syncFreq = prev.khatamSync?.reviewFrequency || 'daily';
+          const syncMins = prev.khatamSync?.dailyMinutes || 30;
+          const nextSubs = buildSyncedSubTargets({
+            dailyNewAyahs: prev.targetAyahCount || 5,
+            reviewFrequency: syncFreq,
+            dailyMinutes: syncMins,
+            completedAyahCount: updatedKeys.length,
+            existingSubTargets: prev.subTargets,
+            targetSurahNumber: prev.targetSurahNumber,
+            targetSurahName: prev.targetSurahName
+          });
+
           return {
             ...prev,
             lastTargetDate: today,
             completedAyahKeys: updatedKeys,
-            completedGoalDates: updatedGoalDates
+            completedGoalDates: updatedGoalDates,
+            subTargets: nextSubs
           };
         }
-        return isNewDay ? { ...prev, lastTargetDate: today, completedAyahKeys: [] } : prev;
+        return isNewDay
+          ? {
+              ...prev,
+              lastTargetDate: today,
+              completedAyahKeys: [],
+              subTargets: buildSyncedSubTargets({
+                dailyNewAyahs: prev.targetAyahCount || 5,
+                reviewFrequency: prev.khatamSync?.reviewFrequency || 'daily',
+                dailyMinutes: prev.khatamSync?.dailyMinutes || 30,
+                completedAyahCount: 0,
+                targetSurahNumber: prev.targetSurahNumber,
+                targetSurahName: prev.targetSurahName,
+                resetCompletion: true
+              })
+            }
+          : prev;
       });
     }
 
@@ -969,6 +1224,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       dailyTarget,
       updateDailyTarget,
       resetDailyTargetProgress,
+      toggleSubTargetComplete,
+      incrementSubTargetProgress,
+      syncKhatamPlannerToTarget,
       gamification,
       addXP,
       theme,

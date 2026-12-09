@@ -6,7 +6,8 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { SURAH_LIST, getAyahsForSurah } from '../data/quranData';
-import { Ayah, MemorizationStatus, WordPronunciationGuide, DailyTargetType, DailyTargetUnit, QuranReciterId } from '../types';
+import { Ayah, MemorizationStatus, WordPronunciationGuide, DailyTargetType, DailyTargetUnit, QuranReciterId, ReviewFrequencyLevel } from '../types';
+import { computeDeterministicKhatamMetrics, getReviewFrequencyLabel } from '../utils/khatamSync';
 import { playWordSpeech, getWordPronunciationGuide } from '../services/geminiService';
 import { VoiceMemorizationJournal } from './VoiceMemorizationJournal';
 import { QuranAudioStudio } from './QuranAudioStudio';
@@ -50,7 +51,11 @@ import {
   TrendingUp,
   Layers,
   FileText,
-  Trophy
+  Trophy,
+  Link2,
+  Plus,
+  Minus,
+  RefreshCw
 } from 'lucide-react';
 
 export const QuranTracker: React.FC = () => {
@@ -64,6 +69,8 @@ export const QuranTracker: React.FC = () => {
     dailyTarget,
     updateDailyTarget,
     resetDailyTargetProgress,
+    toggleSubTargetComplete,
+    incrementSubTargetProgress,
     userProgress, 
     setActiveTab, 
     fontSize,
@@ -101,6 +108,15 @@ export const QuranTracker: React.FC = () => {
   const [tempGoalMode, setTempGoalMode] = useState<'all' | 'memorizing' | 'mutqin'>(dailyTarget.dailyGoalMode || 'all');
   const [customAyahInput, setCustomAyahInput] = useState<string>(String(dailyTarget.targetAyahCount || 5));
   const [customPageInput, setCustomPageInput] = useState<string>(String(dailyTarget.targetPageCount || 1));
+  const [tempReviewFrequency, setTempReviewFrequency] = useState<ReviewFrequencyLevel>(
+    dailyTarget.khatamSync?.reviewFrequency || 'daily'
+  );
+  const [tempDailyMinutes, setTempDailyMinutes] = useState<number>(
+    dailyTarget.khatamSync?.dailyMinutes || 30
+  );
+  const [tempKhatamSyncEnabled, setTempKhatamSyncEnabled] = useState<boolean>(
+    dailyTarget.khatamSync?.enabled ?? true
+  );
 
   // Focus Mode Specific States
   const [focusRepeatLimit, setFocusRepeatLimit] = useState<number | 'infinite'>(3);
@@ -464,8 +480,20 @@ export const QuranTracker: React.FC = () => {
     setTempGoalMode(dailyTarget.dailyGoalMode || 'all');
     setCustomAyahInput(String(dailyTarget.targetAyahCount || 5));
     setCustomPageInput(String(dailyTarget.targetPageCount || 1));
+    setTempReviewFrequency(dailyTarget.khatamSync?.reviewFrequency || 'daily');
+    setTempDailyMinutes(dailyTarget.khatamSync?.dailyMinutes || 30);
+    setTempKhatamSyncEnabled(dailyTarget.khatamSync?.enabled ?? true);
     setShowTargetModal(true);
   };
+
+  const modalKhatamPreview = useMemo(() => {
+    return computeDeterministicKhatamMetrics(
+      userProgress,
+      Math.max(1, tempTargetAyahCount),
+      tempReviewFrequency,
+      tempDailyMinutes
+    );
+  }, [userProgress, tempTargetAyahCount, tempReviewFrequency, tempDailyMinutes]);
 
   const handleSaveTarget = () => {
     let finalAyahCount = tempTargetAyahCount;
@@ -490,7 +518,13 @@ export const QuranTracker: React.FC = () => {
       targetPageCount: finalPageCount,
       targetSurahNumber: tempTargetSurahNumber,
       targetSurahName: targetSurahMeta?.nameLatin,
-      dailyGoalMode: tempGoalMode
+      dailyGoalMode: tempGoalMode,
+      khatamSync: {
+        ...(dailyTarget.khatamSync || {}),
+        enabled: tempKhatamSyncEnabled,
+        reviewFrequency: tempReviewFrequency,
+        dailyMinutes: tempDailyMinutes
+      }
     });
     setShowTargetModal(false);
   };
@@ -1719,6 +1753,156 @@ export const QuranTracker: React.FC = () => {
             </div>
           </div>
 
+          {/* Daily Sub-Targets Synchronized with Khatam Planner */}
+          {(() => {
+            const subTargets = dailyTarget.subTargets || [];
+            const syncInfo = dailyTarget.khatamSync;
+            const completedSubCount = subTargets.filter(s => s.isCompleted).length;
+            const totalMinutes = subTargets.reduce((acc, s) => acc + s.durationMinutes, 0) || syncInfo?.dailyMinutes || 30;
+            const liveMetrics = computeDeterministicKhatamMetrics(
+              userProgress,
+              targetCount,
+              syncInfo?.reviewFrequency || 'daily',
+              syncInfo?.dailyMinutes || 30
+            );
+            const estimatedDateDisplay = syncInfo?.estimatedKhatamDate || liveMetrics.realisticDate;
+            const retentionDisplay = syncInfo?.retentionHealthScore || liveMetrics.retentionHealthScore;
+
+            return (
+              <div className="pt-4 border-t border-slate-200/70 dark:border-slate-700/70 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Sub-Target Hafalan Harian
+                      </h4>
+                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                        <Link2 className="w-3.5 h-3.5" />
+                        <span>{syncInfo?.enabled !== false ? 'Sinkron Khatam Planner' : 'Sinkron Manual'}</span>
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                        {completedSubCount}/{subTargets.length} Sesi Tuntas
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">{totalMinutes} Menit/Hari</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Estimasi Khatam:{' '}
+                        <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {estimatedDateDisplay}
+                        </strong>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">
+                        Retensi {retentionDisplay}% ({getReviewFrequencyLabel(syncInfo?.reviewFrequency || 'daily')})
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('khatam')}
+                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 self-start sm:self-center whitespace-nowrap cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Kalibrasi di Khatam Planner</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {subTargets.map((sub) => {
+                    const pct = Math.min(100, Math.round((sub.completedCount / Math.max(1, sub.targetCount)) * 100));
+                    return (
+                      <div
+                        key={sub.id}
+                        className={`p-3.5 rounded-xl border transition-colors flex flex-col justify-between gap-2.5 ${
+                          sub.isCompleted
+                            ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              <span className="font-medium text-emerald-700 dark:text-emerald-400">{sub.timeSlot}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">~{sub.durationMinutes} menit</span>
+                              {sub.type === 'ziyadah' && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span>Auto-lacak ayat</span>
+                                </>
+                              )}
+                            </div>
+                            <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                              {sub.title}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                              {sub.description}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleSubTargetComplete(sub.id)}
+                            className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                              sub.isCompleted
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-emerald-500 hover:text-emerald-600'
+                            }`}
+                            title={sub.isCompleted ? 'Batalkan selesai' : 'Tandai sub-target selesai'}
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+                              {sub.completedCount} / {sub.targetCount} {sub.unit}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => incrementSubTargetProgress(sub.id, -1)}
+                                disabled={sub.completedCount <= 0}
+                                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+                                title="Kurangi progres sub-target"
+                              >
+                                <Minus className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => incrementSubTargetProgress(sub.id, 1)}
+                                disabled={sub.completedCount >= sub.targetCount}
+                                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/50 disabled:opacity-40 flex items-center justify-center transition-colors cursor-pointer"
+                                title="Tambah progres sub-target"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-300 ${
+                                sub.isCompleted ? 'bg-emerald-600' : 'bg-teal-500'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Stats Breakdown Pills & Quick Action */}
           <div className="pt-2 flex flex-col md:flex-row md:items-center justify-between gap-3 border-t border-slate-200/60 dark:border-slate-700/60 text-xs">
             <div className="flex items-center gap-2 flex-wrap">
@@ -2535,6 +2719,84 @@ export const QuranTracker: React.FC = () => {
                     Hanya ayat yang ditandai tuntas mutqin yang dihitung
                   </div>
                 </button>
+              </div>
+            </div>
+
+            {/* Step 4: Khatam Planner Synchronization & Muraja'ah Rhythm */}
+            <div className="space-y-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Link2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>4. Sinkronisasi Khatam Planner & Sub-Target</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Otomatis membagi target harian menjadi sub-target Ziyadah, Sabak, Manzil & Tasmik
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTempKhatamSyncEnabled(v => !v)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    tempKhatamSyncEnabled
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {tempKhatamSyncEnabled ? 'Sinkron Aktif' : 'Nonaktif'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block">
+                    Frekuensi Muraja'ah:
+                  </label>
+                  <select
+                    value={tempReviewFrequency}
+                    onChange={(e) => setTempReviewFrequency(e.target.value as ReviewFrequencyLevel)}
+                    className="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="daily">Harian (Retensi 95%)</option>
+                    <option value="frequent">4–5x Seminggu (Retensi 82%)</option>
+                    <option value="weekly">1–2x Seminggu (Retensi 65%)</option>
+                    <option value="occasional">Jarang / Sesekali (Retensi 48%)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block">
+                    Alokasi Waktu Harian:
+                  </label>
+                  <div className="flex items-center gap-1">
+                    {[15, 30, 45, 60, 90].map(m => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setTempDailyMinutes(m)}
+                        className={`flex-1 py-2 rounded-lg text-[11px] font-mono font-bold transition-colors cursor-pointer ${
+                          tempDailyMinutes === m
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <span>
+                  Proyeksi Khatam 30 Juz:{' '}
+                  <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                    {modalKhatamPreview.realisticDate}
+                  </strong>
+                </span>
+                <span className="font-mono tabular-nums">
+                  ~{modalKhatamPreview.monthsRemaining} Bulan · Retensi {modalKhatamPreview.retentionHealthScore}%
+                </span>
               </div>
             </div>
 

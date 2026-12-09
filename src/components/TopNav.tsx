@@ -19,7 +19,8 @@ import {
   ShieldCheck,
   Compass,
   CalendarCheck,
-  Building2
+  Building2,
+  HeartHandshake
 } from 'lucide-react';
 
 export const TopNav: React.FC = () => {
@@ -49,7 +50,7 @@ export const TopNav: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+    <header className="no-print sticky top-0 z-40 w-full border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
         {/* Zone 1: Brand title, one line wordmark */}
         <div className="flex items-center gap-3 shrink-0">
@@ -178,6 +179,18 @@ export const TopNav: React.FC = () => {
             <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>SaKoSHa</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('pwa')}
+            className={`px-2.5 py-1.5 text-xs xl:text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              activeTab === 'pwa'
+                ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-semibold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800/50'
+            }`}
+          >
+            <HeartHandshake className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <span>Waqaf PWA</span>
+          </button>
         </nav>
 
         {/* Zone 3: 1 primary action & utility controls */}
@@ -299,6 +312,12 @@ export const TopNav: React.FC = () => {
           className={`px-2.5 py-1 rounded-md whitespace-nowrap ${activeTab === 'sakosha' ? 'font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50' : 'text-slate-600 dark:text-slate-400'}`}
         >
           SaKoSHa
+        </button>
+        <button
+          onClick={() => setActiveTab('pwa')}
+          className={`px-2.5 py-1 rounded-md whitespace-nowrap ${activeTab === 'pwa' ? 'font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-600 dark:text-slate-400'}`}
+        >
+          Waqaf PWA
         </button>
       </div>
     </header>

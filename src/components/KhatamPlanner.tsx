@@ -23,19 +23,28 @@ import {
   Layers, 
   Zap,
   Sliders,
-  CalendarCheck
+  CalendarCheck,
+  Link2,
+  Plus,
+  Minus
 } from 'lucide-react';
 import { KhatamPlanEstimate, ReviewFrequencyLevel } from '../types';
 import { generateKhatamPlanAI } from '../services/geminiService';
+import {
+  computeDeterministicKhatamMetrics,
+  getReviewFrequencyLabel,
+  patchPlanEstimateWithMetrics
+} from '../utils/khatamSync';
 
 export const KhatamPlanner: React.FC = () => {
   const { 
     userProgress, 
     dailyTarget, 
+    syncKhatamPlannerToTarget,
+    toggleSubTargetComplete,
+    incrementSubTargetProgress,
     gamification, 
     setActiveTab, 
-    setSelectedSurah, 
-    setSelectedAyah,
     addXP
   } = useApp();
 
@@ -65,19 +74,94 @@ export const KhatamPlanner: React.FC = () => {
     };
   }, [userProgress]);
 
-  // Interactive Planner Input Controls
+  // Interactive Planner Input Controls (Bidirectionally synced with dailyTarget)
   const [dailyNewInput, setDailyNewInput] = useState<number>(dailyTarget.targetAyahCount || 5);
-  const [reviewFrequency, setReviewFrequency] = useState<ReviewFrequencyLevel>('daily');
-  const [dailyMinutesInput, setDailyMinutesInput] = useState<number>(30);
+  const [reviewFrequency, setReviewFrequency] = useState<ReviewFrequencyLevel>(
+    dailyTarget.khatamSync?.reviewFrequency || 'daily'
+  );
+  const [dailyMinutesInput, setDailyMinutesInput] = useState<number>(
+    dailyTarget.khatamSync?.dailyMinutes || 30
+  );
   const [scenarioMode, setScenarioMode] = useState<'realistic' | 'optimistic' | 'conservative'>('realistic');
+  const autoSyncEnabled = dailyTarget.khatamSync?.enabled ?? true;
 
   // AI Calculation State
   const [planEstimate, setPlanEstimate] = useState<KhatamPlanEstimate | null>(null);
   const [isLoadingPlan, setIsLoadingPlan] = useState<boolean>(true);
   const [isCopied, setIsCopied] = useState<boolean>(false);
-  const [isPending, startTransition] = useTransition();
 
-  // Initial calculation & recalculation on trigger
+  // Instant mathematical recalculation helper (updates UI immediately without API spam)
+  const applyInstantMetrics = (
+    nextAyahs: number,
+    nextFreq: ReviewFrequencyLevel,
+    nextMinutes: number
+  ) => {
+    const metrics = computeDeterministicKhatamMetrics(
+      userProgress,
+      nextAyahs,
+      nextFreq,
+      nextMinutes
+    );
+    setPlanEstimate(prev => {
+      if (!prev) return prev;
+      return patchPlanEstimateWithMetrics(prev, metrics, nextAyahs, nextFreq, nextMinutes);
+    });
+  };
+
+  // Sync external changes from QuranTracker back into KhatamPlanner inputs
+  useEffect(() => {
+    const extAyahs = dailyTarget.targetAyahCount || 5;
+    const extFreq = dailyTarget.khatamSync?.reviewFrequency || 'daily';
+    const extMinutes = dailyTarget.khatamSync?.dailyMinutes || 30;
+
+    setDailyNewInput(extAyahs);
+    setReviewFrequency(extFreq);
+    setDailyMinutesInput(extMinutes);
+    applyInstantMetrics(extAyahs, extFreq, extMinutes);
+  }, [
+    dailyTarget.targetAyahCount,
+    dailyTarget.khatamSync?.reviewFrequency,
+    dailyTarget.khatamSync?.dailyMinutes,
+    userProgress
+  ]);
+
+  // Handlers that update KhatamPlanner + immediately sync to Daily Target & Sub-Targets
+  const handleDailyNewChange = (nextAyahs: number) => {
+    const safeVal = Math.max(1, nextAyahs);
+    setDailyNewInput(safeVal);
+    applyInstantMetrics(safeVal, reviewFrequency, dailyMinutesInput);
+    if (autoSyncEnabled) {
+      syncKhatamPlannerToTarget({ dailyNewAyahs: safeVal });
+    }
+  };
+
+  const handleReviewFrequencyChange = (nextFreq: ReviewFrequencyLevel) => {
+    setReviewFrequency(nextFreq);
+    applyInstantMetrics(dailyNewInput, nextFreq, dailyMinutesInput);
+    if (autoSyncEnabled) {
+      syncKhatamPlannerToTarget({ reviewFrequency: nextFreq });
+    }
+  };
+
+  const handleDailyMinutesChange = (nextMinutes: number) => {
+    setDailyMinutesInput(nextMinutes);
+    applyInstantMetrics(dailyNewInput, reviewFrequency, nextMinutes);
+    if (autoSyncEnabled) {
+      syncKhatamPlannerToTarget({ dailyMinutes: nextMinutes });
+    }
+  };
+
+  const handleToggleAutoSync = () => {
+    const nextEnabled = !autoSyncEnabled;
+    syncKhatamPlannerToTarget({
+      enabled: nextEnabled,
+      dailyNewAyahs: dailyNewInput,
+      reviewFrequency,
+      dailyMinutes: dailyMinutesInput
+    });
+  };
+
+  // Initial calculation & AI recalculation on explicit trigger
   const runPlanCalculation = async (
     targetNew: number = dailyNewInput,
     freq: ReviewFrequencyLevel = reviewFrequency,
@@ -107,6 +191,14 @@ export const KhatamPlanner: React.FC = () => {
   }, []);
 
   const handleRecalculate = () => {
+    if (autoSyncEnabled) {
+      syncKhatamPlannerToTarget({
+        dailyNewAyahs: dailyNewInput,
+        reviewFrequency,
+        dailyMinutes: dailyMinutesInput,
+        enabled: true
+      });
+    }
     runPlanCalculation(dailyNewInput, reviewFrequency, dailyMinutesInput);
     addXP(15, 'Menyusun Strategi Khatam Planner AI');
   };
@@ -210,14 +302,26 @@ export const KhatamPlanner: React.FC = () => {
         {/* Left Column: Interactive Simulator (5 Cols) */}
         <div className="lg:col-span-5 space-y-5">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="font-bold text-sm text-slate-900 dark:text-white">
                   Simulator Ritme Belajar
                 </h3>
               </div>
-              <span className="text-[11px] text-slate-400">Atur & Uji Proyeksi</span>
+              <button
+                type="button"
+                onClick={handleToggleAutoSync}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  autoSyncEnabled
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                }`}
+                title="Sinkronkan otomatis perubahan kalkulator ini ke Target & Sub-Target Harian"
+              >
+                <Link2 className="w-3 h-3" />
+                <span>{autoSyncEnabled ? 'Auto-Sinkron Aktif' : 'Sinkron Manual'}</span>
+              </button>
             </div>
 
             {/* Input 1: Daily New Ayahs */}
@@ -226,7 +330,7 @@ export const KhatamPlanner: React.FC = () => {
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Target Hafalan Baru per Hari (Ziyadah):
                 </label>
-                <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                <span className="text-sm font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                   {dailyNewInput} Ayat/hari
                 </span>
               </div>
@@ -236,8 +340,8 @@ export const KhatamPlanner: React.FC = () => {
                 min="1"
                 max="25"
                 step="1"
-                value={dailyNewInput}
-                onChange={(e) => setDailyNewInput(parseInt(e.target.value))}
+                value={Math.min(25, Math.max(1, dailyNewInput))}
+                onChange={(e) => handleDailyNewChange(parseInt(e.target.value))}
                 className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-600"
               />
 
@@ -246,8 +350,8 @@ export const KhatamPlanner: React.FC = () => {
                 {[1, 3, 5, 7, 10, 15].map((count) => (
                   <button
                     key={count}
-                    onClick={() => setDailyNewInput(count)}
-                    className={`flex-1 py-1 text-xs rounded-lg font-semibold transition-all ${
+                    onClick={() => handleDailyNewChange(count)}
+                    className={`flex-1 py-1 text-xs rounded-lg font-mono tabular-nums font-semibold transition-all cursor-pointer ${
                       dailyNewInput === count
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
@@ -277,8 +381,8 @@ export const KhatamPlanner: React.FC = () => {
                 ].map(opt => (
                   <button
                     key={opt.id}
-                    onClick={() => setReviewFrequency(opt.id as ReviewFrequencyLevel)}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
+                    onClick={() => handleReviewFrequencyChange(opt.id as ReviewFrequencyLevel)}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                       reviewFrequency === opt.id
                         ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/20'
                         : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
@@ -297,7 +401,7 @@ export const KhatamPlanner: React.FC = () => {
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Alokasi Waktu per Hari:
                 </label>
-                <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                <span className="text-sm font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                   {dailyMinutesInput} Menit
                 </span>
               </div>
@@ -306,8 +410,8 @@ export const KhatamPlanner: React.FC = () => {
                 {[15, 30, 45, 60, 90].map(mins => (
                   <button
                     key={mins}
-                    onClick={() => setDailyMinutesInput(mins)}
-                    className={`flex-1 py-1.5 text-xs rounded-xl font-bold transition-all ${
+                    onClick={() => handleDailyMinutesChange(mins)}
+                    className={`flex-1 py-1.5 text-xs rounded-xl font-mono tabular-nums font-bold transition-all cursor-pointer ${
                       dailyMinutesInput === mins
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -489,6 +593,132 @@ export const KhatamPlanner: React.FC = () => {
               </button>
             </div>
           </div>
+
+          {/* Synchronized Daily Sub-Targets Breakdown Card */}
+          {(() => {
+            const subTargets = dailyTarget.subTargets || [];
+            const completedSubs = subTargets.filter(s => s.isCompleted).length;
+            const totalMinutes = subTargets.reduce((sum, s) => sum + s.durationMinutes, 0) || dailyMinutesInput;
+
+            return (
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        Sub-Target Hafalan Hari Ini
+                      </h4>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      <span className="font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                        {completedSubs}/{subTargets.length} Sesi Tuntas
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">{totalMinutes} Menit/Hari</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        {autoSyncEnabled
+                          ? `Tersinkron Otomatis (${getReviewFrequencyLabel(reviewFrequency)})`
+                          : 'Mode Sinkron Manual'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('tracker')}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 self-start sm:self-center cursor-pointer"
+                  >
+                    Kerjakan di Pelacak
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {subTargets.map((sub) => {
+                    const pct = Math.min(100, Math.round((sub.completedCount / Math.max(1, sub.targetCount)) * 100));
+                    return (
+                      <div
+                        key={sub.id}
+                        className={`p-3.5 rounded-xl border transition-colors flex flex-col justify-between gap-2.5 ${
+                          sub.isCompleted
+                            ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70'
+                            : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                              <span className="font-medium text-emerald-700 dark:text-emerald-400">{sub.timeSlot}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">~{sub.durationMinutes}m</span>
+                            </div>
+                            <div className="text-xs font-bold text-slate-900 dark:text-white leading-snug">
+                              {sub.title}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                              {sub.description}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => toggleSubTargetComplete(sub.id)}
+                            className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                              sub.isCompleted
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-emerald-500'
+                            }`}
+                            title={sub.isCompleted ? 'Batalkan selesai' : 'Tandai selesai'}
+                          >
+                            <Check className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-mono tabular-nums font-bold text-slate-800 dark:text-slate-200">
+                              {sub.completedCount} / {sub.targetCount} {sub.unit}
+                            </span>
+
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => incrementSubTargetProgress(sub.id, -1)}
+                                disabled={sub.completedCount <= 0}
+                                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                title="Kurangi progres"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => incrementSubTargetProgress(sub.id, 1)}
+                                disabled={sub.completedCount >= sub.targetCount}
+                                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-40 flex items-center justify-center cursor-pointer"
+                                title="Tambah progres"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-300 ${
+                                sub.isCompleted ? 'bg-emerald-600' : 'bg-teal-500'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* AI Strategic Advisory Card */}
           {planEstimate && (
